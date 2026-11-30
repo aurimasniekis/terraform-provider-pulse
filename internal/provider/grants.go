@@ -31,13 +31,13 @@ var grantAttrTypes = map[string]attr.Type{
 var grantObjectType = types.ObjectType{AttrTypes: grantAttrTypes}
 
 // grantsAttribute is the `grants` set of a client (all actions) or an HTTP token (publish, subscribe, request).
-func grantsAttribute(desc string, actions []string) schema.SetNestedAttribute {
+func grantsAttribute(desc string, actions []string, maxGrants int) schema.SetNestedAttribute {
 	return schema.SetNestedAttribute{
 		MarkdownDescription: desc,
 		Optional:            true,
 		Computed:            true,
 		Default:             setdefault.StaticValue(types.SetValueMust(grantObjectType, nil)),
-		Validators:          []validator.Set{setvalidator.SizeAtMost(64)},
+		Validators:          []validator.Set{setvalidator.SizeAtMost(maxGrants)},
 		NestedObject: schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
 			"action": schema.StringAttribute{MarkdownDescription: "One of " + quoteList(actions) + ".", Required: true,
 				Validators: []validator.String{stringvalidator.OneOf(actions...)}},
