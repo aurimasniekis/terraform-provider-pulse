@@ -78,7 +78,8 @@ func (r *clientResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			"grants": grantsAttribute("What the client may do. `publish`, `request` and `reply` take a `subject`; `subscribe` "+
 				"takes a `subject` and optionally a `stream`; `durable` takes a `subject`, a `name` and optionally a `stream`; "+
 				"`blobs` takes nothing and allows the shared blob store. `subscribe` may name `_sys.alert.>` (alerts) or `_sys.state.>` "+
-				"(state change notifications), which are subscribe-only: `publish`, `request` and `reply` under `_sys`, `evt.pulse.state.>` are refused.", clientActions),
+				"(state change notifications), which are subscribe-only: `publish`, `request` and `reply` under `_sys`, `evt.pulse.state.>` are refused. A client may hold up to 256 grants (pulsed 0.1.9 or later; "+
+				"older pulsed refuses more than 64 with 422). All clients share one account-wide limit of roughly 1,400 durable grants in total.", clientActions, 256),
 			"expires_in_days": schema.Int64Attribute{MarkdownDescription: "Lifetime of the credentials in days (1-3650, default 365). " +
 				"Changing it rotates the credentials, which then expire this many days after the rotation.", Optional: true,
 				Computed: true, Default: int64default.StaticInt64(365), Validators: []validator.Int64{int64validator.Between(1, 3650)}},

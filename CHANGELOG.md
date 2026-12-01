@@ -6,6 +6,10 @@ All notable changes to this provider are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `pulse_state` resource and data source: states, named values that Pulse keeps up to date from matching events and
+  serves over HTTP, with `window` blocks (sliding aggregates), `backfill` and `backfill_seconds`, `visibility`
+  (a public state is readable without a token), `public_times`, `change_events` and `ttl_seconds`. `initial` is
+  compared as JSON. Import by ID or name. Needs pulsed 0.1.9 or later (the admin API for states).
 - `pulse_http_token` accepts the `state` grant (a state name or a wildcard pattern, read over the HTTP API) and
   `never_expires`, a token without expiry that may hold only narrow `publish` and `state` grants. Its `expires_at` is
   null and it takes no `expires_in_days`. Needs Pulse 0.1.9 and later.
@@ -24,6 +28,8 @@ All notable changes to this provider are documented here. The format follows
   and GO-2026-6061 (GHSA-hrxh-6v49-42gf).
 
 ### Changed
+- `pulse_client` accepts up to 256 grants (from 64). This needs pulsed 0.1.9 or later: older pulsed refuses more than 64
+  grants with 422. All clients share one account-wide limit of roughly 1,400 durable grants in total.
 - The module now requires Go 1.27.4 (`go` directive in `go.mod`), which CI and release builds use.
 
 ## [0.1.1] - 2026-10-26

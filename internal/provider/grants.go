@@ -33,13 +33,13 @@ var grantObjectType = types.ObjectType{AttrTypes: grantAttrTypes}
 
 // grantsAttribute is the `grants` set of a client (all actions) or an HTTP token (publish, subscribe, request, state).
 // The set is checked with the grant rules of grant_rules.go; "state" in actions marks an HTTP token.
-func grantsAttribute(desc string, actions []string) schema.SetNestedAttribute {
+func grantsAttribute(desc string, actions []string, maxGrants int) schema.SetNestedAttribute {
 	return schema.SetNestedAttribute{
 		MarkdownDescription: desc,
 		Optional:            true,
 		Computed:            true,
 		Default:             setdefault.StaticValue(types.SetValueMust(grantObjectType, nil)),
-		Validators: []validator.Set{setvalidator.SizeAtMost(64),
+		Validators: []validator.Set{setvalidator.SizeAtMost(maxGrants),
 			grantRulesValidator{http: slices.Contains(actions, "state")}},
 		NestedObject: schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
 			"action": schema.StringAttribute{MarkdownDescription: "One of " + quoteList(actions) + ".", Required: true,
