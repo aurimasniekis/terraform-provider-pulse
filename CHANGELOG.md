@@ -5,6 +5,10 @@ All notable changes to this provider are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-01
+
+Needs pulsed 0.1.9 or later for the `pulse_state` resource and data source, the `state` HTTP token grant and
+`pulse_client` grants above 64: older pulsed refuses them.
 ### Added
 - `pulse_state` resource and data source: states, named values that Pulse keeps up to date from matching events and
   serves over HTTP, with `window` blocks (sliding aggregates), `backfill` and `backfill_seconds`, `visibility`
@@ -53,6 +57,7 @@ First release, for [Pulse 0.1.0](https://github.com/aurimasniekis/go-pulse/relea
   state as sensitive values; destroying a client or HTTP token revokes it and removes its record.
 - Authenticates with a Pulse personal access token with the `administrator` role on the loopback admin listener.
 
-[Unreleased]: https://github.com/aurimasniekis/terraform-provider-pulse/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/aurimasniekis/terraform-provider-pulse/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/aurimasniekis/terraform-provider-pulse/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/aurimasniekis/terraform-provider-pulse/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/aurimasniekis/terraform-provider-pulse/releases/tag/v0.1.0
