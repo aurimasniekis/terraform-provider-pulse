@@ -20,7 +20,7 @@ Needs pulsed 0.1.9 or later for the `pulse_state` resource and data source, the 
   null and it takes no `expires_in_days`. `never_expires` needs Pulse 0.1.8 or later; the `state` grant needs
   Pulse 0.1.9 or later.
 - Grants on `state` and `_sys` subjects are checked at plan time with Pulse's own rules: `pulse_client` and
-  `pulse_http_token` accept `subscribe` on `_sys.alert.>` and `_sys.state.>` (state change notifications), and refuse `publish`, `request`
+  `pulse_http_token` accept `subscribe` on `_sys.alert.>` (alerts) and `_sys.state.>` (state change notifications), and refuse `publish`, `request`
   and `reply` under `_sys.alert.>`, `_sys.state.>` and `evt.pulse.state.>`. A never-expiring token's `state` grant may not
   start with `pulse`.
 
