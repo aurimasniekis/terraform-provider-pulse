@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -17,10 +18,14 @@ func grantsSizeLimit(t *testing.T, r resource.Resource) string {
 	if !ok {
 		t.Fatalf("grants is not a set nested attribute")
 	}
-	if len(attr.Validators) != 1 {
-		t.Fatalf("grants has %d validators, want 1", len(attr.Validators))
+	// The set also carries the grant rules validator; find the size limit among them.
+	for _, v := range attr.Validators {
+		if d := v.Description(context.Background()); strings.HasPrefix(d, "set must contain at most") {
+			return d
+		}
 	}
-	return attr.Validators[0].Description(context.Background())
+	t.Fatalf("grants has no size limit among %d validators", len(attr.Validators))
+	return ""
 }
 
 func TestGrantsSizeLimits(t *testing.T) {

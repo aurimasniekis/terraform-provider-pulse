@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"slices"
 	"sort"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
@@ -30,14 +31,16 @@ var grantAttrTypes = map[string]attr.Type{
 
 var grantObjectType = types.ObjectType{AttrTypes: grantAttrTypes}
 
-// grantsAttribute is the `grants` set of a client (all actions) or an HTTP token (publish, subscribe, request).
+// grantsAttribute is the `grants` set of a client (all actions) or an HTTP token (publish, subscribe, request, state).
+// The set is checked with the grant rules of grant_rules.go; "state" in actions marks an HTTP token.
 func grantsAttribute(desc string, actions []string, maxGrants int) schema.SetNestedAttribute {
 	return schema.SetNestedAttribute{
 		MarkdownDescription: desc,
 		Optional:            true,
 		Computed:            true,
 		Default:             setdefault.StaticValue(types.SetValueMust(grantObjectType, nil)),
-		Validators:          []validator.Set{setvalidator.SizeAtMost(maxGrants)},
+		Validators: []validator.Set{setvalidator.SizeAtMost(maxGrants),
+			grantRulesValidator{http: slices.Contains(actions, "state")}},
 		NestedObject: schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
 			"action": schema.StringAttribute{MarkdownDescription: "One of " + quoteList(actions) + ".", Required: true,
 				Validators: []validator.String{stringvalidator.OneOf(actions...)}},

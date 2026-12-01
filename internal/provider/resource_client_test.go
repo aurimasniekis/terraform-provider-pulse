@@ -149,6 +149,53 @@ resource "pulse_client" "c" {
 `, name, top, extra)
 }
 
+func TestAccClientSystemSubjectGrants(t *testing.T) {
+	testAccPreCheck(t)
+	name := randName("cli")
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			// Subscribe to state change notifications and alerts; publish under evt.> is granted (the server denies
+			// evt.pulse.state.> at runtime for every client, whatever its grants).
+			{
+				Config: clientSubjectGrantsConfig(name, `{ action = "subscribe", subject = "_sys.state.>" },
+    { action = "subscribe", subject = "_sys.state.car.driving" },
+    { action = "subscribe", subject = "_sys.alert.>" },
+    { action = "publish", subject = "evt.>" }`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("pulse_client.c", "grants.#", "4"),
+				),
+			},
+			{Config: clientSubjectGrantsConfig(randName("cli"), `{ action = "publish", subject = "_sys.state.car.driving" }`),
+				ExpectError: regexpMust(`state\s+change\s+notifications\s+are\s+subscribe-only`)},
+			{Config: clientSubjectGrantsConfig(randName("cli"), `{ action = "request", subject = "_sys.state.>" }`),
+				ExpectError: regexpMust(`state\s+change\s+notifications\s+are\s+subscribe-only`)},
+			{Config: clientSubjectGrantsConfig(randName("cli"), `{ action = "reply", subject = "_sys.state.>" }`),
+				ExpectError: regexpMust(`state\s+change\s+notifications\s+are\s+subscribe-only`)},
+			{Config: clientSubjectGrantsConfig(randName("cli"), `{ action = "publish", subject = "_sys.alert.>" }`),
+				ExpectError: regexpMust(`alert\s+subjects\s+are\s+subscribe-only`)},
+			{Config: clientSubjectGrantsConfig(randName("cli"), `{ action = "publish", subject = "evt.pulse.state.>" }`),
+				ExpectError: regexpMust(`reserved\s+for\s+pulsed's\s+state\s+change\s+events`)},
+			{Config: clientSubjectGrantsConfig(randName("cli"), `{ action = "subscribe", subject = "_sys.other.>" }`),
+				ExpectError: regexpMust(`only\s+_sys.alert.>\s+and\s+_sys.state.>\s+can\s+be\s+granted`)},
+			{Config: clientSubjectGrantsConfig(randName("cli"), `{ action = "state", subject = "car.driving" }`),
+				ExpectError: regexpMust(`state\s+grants\s+are\s+for\s+HTTP\s+tokens\s+only`)},
+			// Back to the valid config, so the post-test destroy has a valid configuration to plan against.
+			{Config: clientSubjectGrantsConfig(name, `{ action = "subscribe", subject = "_sys.state.>" }`),
+				Check: resource.TestCheckResourceAttr("pulse_client.c", "grants.#", "1")},
+		},
+	})
+}
+
+func clientSubjectGrantsConfig(name, grants string) string {
+	return fmt.Sprintf(`
+resource "pulse_client" "c" {
+  name   = %q
+  grants = [%s]
+}
+`, name, grants)
+}
+
 func TestAccClientDataSource(t *testing.T) {
 	testAccPreCheck(t)
 	name := randName("cd")

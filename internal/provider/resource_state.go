@@ -34,7 +34,6 @@ func init() { registerResource(NewStateResource) }
 var (
 	stateNameRE       = regexp.MustCompile(`^[a-z0-9_-]+(\.[a-z0-9_-]+){0,3}$`)
 	stateWindowNameRE = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
-	stateTokenRE      = regexp.MustCompile(`^[a-z0-9_-]+$`)
 )
 
 const (
