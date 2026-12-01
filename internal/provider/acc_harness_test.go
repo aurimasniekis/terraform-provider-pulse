@@ -192,6 +192,8 @@ func startPulse() (*accEnv, func(), error) {
 		"PULSE_EVENTS_MAX_BYTES=256MiB",
 		// Outbound webhook tests deliver to httptest servers on loopback.
 		"PULSE_OUTBOUND_ALLOW=127.0.0.0/8",
+		// pulse_state tests make a state public.
+		"PULSE_STATES_PUBLIC=true",
 	)
 	run := func(args ...string) (string, error) {
 		cmd := exec.Command(pulsedBin, args...) //nolint:gosec // test binary

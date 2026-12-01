@@ -5,6 +5,12 @@ All notable changes to this provider are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `pulse_state` resource and data source: states, named values that Pulse keeps up to date from matching events and
+  serves over HTTP, with `window` blocks (sliding aggregates), `backfill` and `backfill_seconds`, `visibility`
+  (a public state is readable without a token), `public_times`, `change_events` and `ttl_seconds`. `initial` is
+  compared as JSON. Import by ID or name. Needs pulsed 0.1.9 or later (the admin API for states).
+
 ### Security
 - Go 1.27.4 (from 1.27.3) fixes GO-2026-6859 (CVE-2026-97054) in `net/http`.
 - `golang.org/x/net` v0.62.0 (from v0.52.0) fixes GO-2026-6617 (CVE-2026-97032), GO-2026-6612 (CVE-2026-78663),
