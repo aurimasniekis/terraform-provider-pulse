@@ -15,8 +15,9 @@ All notable changes to this provider are documented here. The format follows
   and GO-2026-6061 (GHSA-hrxh-6v49-42gf).
 
 ### Changed
+- `pulse_client` accepts up to 256 grants (from 64). This needs pulsed 0.1.9 or later: older pulsed refuses more than 64
+  grants with 422. All clients share one account-wide limit of roughly 1,400 durable grants in total.
 - The module now requires Go 1.27.4 (`go` directive in `go.mod`), which CI and release builds use.
-- `pulse_client` accepts up to 256 grants (from 64), matching go-pulse 0.1.9. HTTP tokens stay at 64 grants.
 
 ## [0.1.1] - 2026-10-26
 

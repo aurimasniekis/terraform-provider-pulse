@@ -30,14 +30,7 @@ var grantAttrTypes = map[string]attr.Type{
 
 var grantObjectType = types.ObjectType{AttrTypes: grantAttrTypes}
 
-// Per-resource grant caps: a client may hold up to 256 grants (Pulse 0.1.9 and later); an HTTP token keeps 64.
-const (
-	maxClientGrants = 256
-	maxTokenGrants  = 64
-)
-
-// grantsAttribute is the `grants` set of a client (all actions) or an HTTP token (publish, subscribe, request),
-// holding at most maxGrants entries.
+// grantsAttribute is the `grants` set of a client (all actions) or an HTTP token (publish, subscribe, request).
 func grantsAttribute(desc string, actions []string, maxGrants int) schema.SetNestedAttribute {
 	return schema.SetNestedAttribute{
 		MarkdownDescription: desc,
