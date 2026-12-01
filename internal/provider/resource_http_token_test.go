@@ -103,6 +103,47 @@ func TestAccHTTPTokenStateGrants(t *testing.T) {
 	})
 }
 
+// TestAccHTTPTokenUnknownNeverExpires: never_expires comes from another resource, so it is unknown at plan time.
+func TestAccHTTPTokenUnknownNeverExpires(t *testing.T) {
+	testAccPreCheck(t)
+	name := randName("tok")
+	cfg := func(v string) string {
+		return fmt.Sprintf(`
+resource "terraform_data" "flag" {
+  input = %s
+}
+
+resource "pulse_http_token" "t" {
+  name          = %q
+  never_expires = terraform_data.flag.output
+  grants        = [{ action = "publish", subject = "evt.car.driving.started" }]
+}
+`, v, name)
+	}
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: cfg("true"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("pulse_http_token.t", "never_expires", "true"),
+					resource.TestCheckNoResourceAttr("pulse_http_token.t", "expires_at"),
+					resource.TestCheckNoResourceAttr("pulse_http_token.t", "expires_in_days"),
+				),
+			},
+			{
+				Config: cfg("false"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("pulse_http_token.t", "never_expires", "false"),
+					resource.TestCheckResourceAttr("pulse_http_token.t", "expires_in_days", "365"),
+					resource.TestCheckResourceAttrSet("pulse_http_token.t", "expires_at"),
+				),
+			},
+		},
+	})
+}
+
 // TestAccHTTPTokenExpiringStateGrants: an expiring token may read any state, including the pulse.* built-ins.
 func TestAccHTTPTokenExpiringStateGrants(t *testing.T) {
 	testAccPreCheck(t)

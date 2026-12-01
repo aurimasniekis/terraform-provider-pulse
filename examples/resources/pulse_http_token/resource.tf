@@ -9,6 +9,17 @@ resource "pulse_http_token" "ci" {
   expires_in_days = 90
 }
 
+# A device token that never expires (Pulse 0.1.8+): only narrow grants qualify, here one publish subject and one
+# state read grant (the state action needs Pulse 0.1.9+).
+resource "pulse_http_token" "sensor" {
+  name          = "garage-sensor"
+  never_expires = true
+  grants = [
+    { action = "publish", subject = "evt.home.garage.reading" },
+    { action = "state", subject = "home.garage" },
+  ]
+}
+
 output "ci_token" {
   value     = pulse_http_token.ci.secret
   sensitive = true

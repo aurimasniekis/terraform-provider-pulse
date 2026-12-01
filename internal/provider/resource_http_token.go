@@ -81,7 +81,7 @@ func (r *httpTokenResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 	replaceSet := []planmodifier.Set{setplanmodifier.RequiresReplace()}
 	grants := grantsAttribute("What the token may do over the HTTP API: `publish` (and batch publish) and `request` take a "+
 		"`subject`; `subscribe` takes a `subject` and optionally a `stream` (replay and the live tail); `state` takes a `subject` "+
-		"naming one state (`car.driving`) or a pattern (`car.*`, `car.>`) and lets the token read that state's value over HTTP. "+
+		"naming one state (`car.driving`) or a pattern (`car.*`, `car.>`) and lets the token read that state's value over HTTP (the `state` action needs Pulse 0.1.9+). "+
 		"Changing it forces a new token.", []string{"publish", "subscribe", "request", "state"}, 64)
 	grants.PlanModifiers = replaceSet
 	resp.Schema = schema.Schema{
@@ -104,7 +104,7 @@ func (r *httpTokenResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				ElementType: types.StringType, Optional: true, Computed: true, Default: setdefault.StaticValue(setOf(nil)),
 				Validators:    []validator.Set{setvalidator.SizeAtMost(32), setvalidator.ValueStringsAre(canonicalCIDR{})},
 				PlanModifiers: replaceSet},
-			"never_expires": schema.BoolAttribute{MarkdownDescription: "The token has no expiry and stays active until revoked. Only " +
+			"never_expires": schema.BoolAttribute{MarkdownDescription: "Requires Pulse 0.1.8+. The token has no expiry and stays active until revoked. Only " +
 				"narrow grants qualify: `publish` subjects that start with a literal `evt.<domain>.<entity>` (at least 4 tokens, no " +
 				"`>`, `*` only from the 4th token), and `state` subjects that name one state or a pattern without `>` whose first " +
 				"token is literal and not `pulse`. Excludes `expires_in_days`. Changing it forces a new token.", Optional: true,
@@ -218,7 +218,7 @@ func (r *httpTokenResource) ValidateConfig(ctx context.Context, req resource.Val
 	}
 }
 
-// ModifyPlan leaves expires_in_days unset for a never-expiring token: its default only applies to expiring tokens.
+// ModifyPlan leaves expires_in_days unset for a never-expiring token (its default only applies to expiring tokens), and unknown while never_expires is.
 func (r *httpTokenResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if req.Plan.Raw.IsNull() {
 		return // destroy
@@ -230,7 +230,14 @@ func (r *httpTokenResource) ModifyPlan(ctx context.Context, req resource.ModifyP
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if never.ValueBool() && days.IsNull() {
+	if !days.IsNull() {
+		return
+	}
+	switch {
+	case never.IsUnknown():
+		// never_expires is only known at apply: so is the lifetime it decides (null or the default), and what derives from it.
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("expires_in_days"), types.Int64Unknown())...)
+	case never.ValueBool():
 		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("expires_in_days"), types.Int64Null())...)
 	}
 }
