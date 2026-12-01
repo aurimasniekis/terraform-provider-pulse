@@ -5,6 +5,11 @@ All notable changes to this provider are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-01
+
+Needs pulsed 0.1.9 or later for the `pulse_state` resource and data source, the `state` HTTP token grant and
+`pulse_client` grants above 64: older pulsed refuses them.
+
 ### Added
 - `pulse_state` resource and data source: states, named values that Pulse keeps up to date from matching events and
   serves over HTTP, with `window` blocks (sliding aggregates), `backfill` and `backfill_seconds`, `visibility`
@@ -12,9 +17,10 @@ All notable changes to this provider are documented here. The format follows
   compared as JSON. Import by ID or name. Needs pulsed 0.1.9 or later (the admin API for states).
 - `pulse_http_token` accepts the `state` grant (a state name or a wildcard pattern, read over the HTTP API) and
   `never_expires`, a token without expiry that may hold only narrow `publish` and `state` grants. Its `expires_at` is
-  null and it takes no `expires_in_days`. Needs Pulse 0.1.9 and later.
+  null and it takes no `expires_in_days`. `never_expires` needs Pulse 0.1.8 or later; the `state` grant needs
+  Pulse 0.1.9 or later.
 - Grants on `state` and `_sys` subjects are checked at plan time with Pulse's own rules: `pulse_client` and
-  `pulse_http_token` accept `subscribe` on `_sys.state.>` (state change notifications), and refuse `publish`, `request`
+  `pulse_http_token` accept `subscribe` on `_sys.alert.>` (alerts) and `_sys.state.>` (state change notifications), and refuse `publish`, `request`
   and `reply` under `_sys.alert.>`, `_sys.state.>` and `evt.pulse.state.>`. A never-expiring token's `state` grant may not
   start with `pulse`.
 
@@ -53,6 +59,7 @@ First release, for [Pulse 0.1.0](https://github.com/aurimasniekis/go-pulse/relea
   state as sensitive values; destroying a client or HTTP token revokes it and removes its record.
 - Authenticates with a Pulse personal access token with the `administrator` role on the loopback admin listener.
 
-[Unreleased]: https://github.com/aurimasniekis/terraform-provider-pulse/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/aurimasniekis/terraform-provider-pulse/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/aurimasniekis/terraform-provider-pulse/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/aurimasniekis/terraform-provider-pulse/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/aurimasniekis/terraform-provider-pulse/releases/tag/v0.1.0
