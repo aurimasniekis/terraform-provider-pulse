@@ -5,7 +5,7 @@ subcategory: ""
 description: |-
   A state: a named value that Pulse keeps up to date from the events matching its filters, readable over HTTP at /api/v1/states/<name> (needs pulsed 0.1.9 or later).
   The expressions (set, clear, value and the window expressions) are expr-lang programs that Pulse compiles when the state is saved; the provider does not parse them, so a syntax error appears at apply time as a 422.
-  A public state is an exposure decision: with visibility = "public" anyone on the internet can read its value without a token (the server must allow public states with PULSE_STATES_PUBLIC=true). Copy only the fields you want to show in value, never the whole payload. Making a state public, or editing one that stays public, needs a recent authentication on the server side; a personal access token counts as one.
+  A public state is an exposure decision: with visibility = "public" anyone on the internet can read its value without a token (the server must allow public states with PULSE_STATES_PUBLIC=true). Copy only the fields you want to show in value, never the whole payload. Making a state public, editing one that stays public, or changing a public state back to protected needs a recent authentication on the server side; a personal access token counts as one.
   Unless change_events is false, every change is also published as a stored event evt.pulse.state.changed.<name>, which every client or token whose subscribe grants cover that subject can read, whatever the state's visibility.
   Destroying the resource deletes the state and its value. Import with the state ID or name.
 ---
@@ -16,7 +16,7 @@ A state: a named value that Pulse keeps up to date from the events matching its 
 
 The expressions (`set`, `clear`, `value` and the window expressions) are expr-lang programs that Pulse compiles when the state is saved; the provider does not parse them, so a syntax error appears at apply time as a 422.
 
-**A public state is an exposure decision**: with `visibility = "public"` anyone on the internet can read its value without a token (the server must allow public states with `PULSE_STATES_PUBLIC=true`). Copy only the fields you want to show in `value`, never the whole `payload`. Making a state public, or editing one that stays public, needs a recent authentication on the server side; a personal access token counts as one.
+**A public state is an exposure decision**: with `visibility = "public"` anyone on the internet can read its value without a token (the server must allow public states with `PULSE_STATES_PUBLIC=true`). Copy only the fields you want to show in `value`, never the whole `payload`. Making a state public, editing one that stays public, or changing a public state back to protected needs a recent authentication on the server side; a personal access token counts as one.
 
 Unless `change_events` is `false`, every change is also published as a stored event `evt.pulse.state.changed.<name>`, which every client or token whose `subscribe` grants cover that subject can read, whatever the state's visibility.
 

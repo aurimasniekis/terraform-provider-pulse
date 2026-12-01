@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -72,6 +73,50 @@ func TestAccStateValidation(t *testing.T) {
 		}()), "(?s)at most 4"},
 	}
 	for n, c := range cases {
+		t.Run(n, func(t *testing.T) {
+			resource.Test(t, resource.TestCase{
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				Steps:                    []resource.TestStep{{Config: c.config, PlanOnly: true, ExpectError: regexpMust(c.err)}},
+			})
+		})
+	}
+}
+
+// TestAccStateLimits checks the expression length limit (2048 bytes) and the initial size limit, which is
+// measured compacted: indentation does not count.
+func TestAccStateLimits(t *testing.T) {
+	testAccPreCheck(t)
+	cfg := func(body string) string {
+		return `resource "pulse_state" "s" {
+  name    = "tf.limits"
+  filters = ["evt.tf.limits.*"]
+` + body + "\n}\n"
+	}
+	long := func(n int) string { return strings.Repeat("a", n) }
+	ok := map[string]string{
+		"set at limit":    cfg(`set = "` + long(2048) + `"`),
+		"clear at limit":  cfg(`clear = "` + long(2048) + `"`),
+		"value at limit":  cfg(`value = "` + long(2048) + `"`),
+		"window at limit": cfg("window {\n name = \"w\"\n duration_seconds = 60\n value = \"" + long(2048) + "\"\n}"),
+		"indented initial over the limit raw, under it compacted": cfg("initial = <<EOT\n{\n" +
+			strings.Repeat(" ", 5000) + "\"on\": false\n}\nEOT"),
+	}
+	for n, c := range ok {
+		t.Run(n, func(t *testing.T) {
+			resource.Test(t, resource.TestCase{
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				Steps:                    []resource.TestStep{{Config: c, PlanOnly: true, ExpectNonEmptyPlan: true}},
+			})
+		})
+	}
+	tooLong := map[string]struct{ config, err string }{
+		"set over limit":    {cfg(`set = "` + long(2049) + `"`), "2048"},
+		"clear over limit":  {cfg(`clear = "` + long(2049) + `"`), "2048"},
+		"value over limit":  {cfg(`value = "` + long(2049) + `"`), "2048"},
+		"window over limit": {cfg("window {\n name = \"w\"\n duration_seconds = 60\n key = \"" + long(2049) + "\"\n}"), "2048"},
+		"initial too large": {cfg(`initial = jsonencode("` + long(4100) + `")`), "too large"},
+	}
+	for n, c := range tooLong {
 		t.Run(n, func(t *testing.T) {
 			resource.Test(t, resource.TestCase{
 				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,

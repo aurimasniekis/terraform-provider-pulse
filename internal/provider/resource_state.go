@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -37,15 +38,17 @@ var (
 )
 
 const (
-	stateMaxNameBytes   = 128
-	stateMaxFilters     = 8
-	stateMaxWindows     = 4
-	stateMinTTL         = 10
-	stateMaxTTL         = 30 * 24 * 3600
-	stateMinWindowSecs  = 60
-	stateMaxWindowSecs  = 7 * 24 * 3600
-	stateMinBackfillSec = 60
-	stateMaxBackfillSec = 7 * 24 * 3600
+	stateMaxNameBytes    = 128
+	stateMaxFilters      = 8
+	stateMaxExprBytes    = 2048
+	stateMaxInitialBytes = 4096
+	stateMaxWindows      = 4
+	stateMinTTL          = 10
+	stateMaxTTL          = 30 * 24 * 3600
+	stateMinWindowSecs   = 60
+	stateMaxWindowSecs   = 7 * 24 * 3600
+	stateMinBackfillSec  = 60
+	stateMaxBackfillSec  = 7 * 24 * 3600
 )
 
 var (
@@ -106,8 +109,8 @@ func (r *stateResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 			"when the state is saved; the provider does not parse them, so a syntax error appears at apply time as a 422.\n\n" +
 			"**A public state is an exposure decision**: with `visibility = \"public\"` anyone on the internet can read its " +
 			"value without a token (the server must allow public states with `PULSE_STATES_PUBLIC=true`). Copy only the fields " +
-			"you want to show in `value`, never the whole `payload`. Making a state public, or editing one that stays " +
-			"public, needs a recent authentication on the server side; a personal access token counts as one.\n\n" +
+			"you want to show in `value`, never the whole `payload`. Making a state public, editing one that stays " +
+			"public, or changing a public state back to protected needs a recent authentication on the server side; a personal access token counts as one.\n\n" +
 			"Unless `change_events` is `false`, every change is also published as a stored event " +
 			"`evt.pulse.state.changed.<name>`, which every client or token whose `subscribe` grants cover that subject can " +
 			"read, whatever the state's visibility.\n\n" +
@@ -128,13 +131,13 @@ func (r *stateResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 			"set": schema.StringAttribute{MarkdownDescription: "Boolean expression: when true for an event, the state becomes (or stays) " +
 				"set. Default `true`, which suits states that simply follow the last event or an aggregate.", Optional: true,
 				Computed: true, Default: stringdefault.StaticString("true"),
-				Validators: []validator.String{stringvalidator.LengthAtLeast(1), stringvalidator.LengthAtMost(4096)}},
+				Validators: []validator.String{stringvalidator.LengthAtLeast(1), stringvalidator.LengthAtMost(stateMaxExprBytes)}},
 			"clear": schema.StringAttribute{MarkdownDescription: "Boolean expression: when true the state becomes cleared and reports " +
 				"`initial`. Wins over `set`. Empty: events never clear it (only `ttl_seconds` or a reset does).", Optional: true,
-				Computed: true, Default: stringdefault.StaticString(""), Validators: []validator.String{stringvalidator.LengthAtMost(4096)}},
+				Computed: true, Default: stringdefault.StaticString(""), Validators: []validator.String{stringvalidator.LengthAtMost(stateMaxExprBytes)}},
 			"value": schema.StringAttribute{MarkdownDescription: "Expression for the value while the state is set (any JSON value). " +
 				"Empty: `null`. Keep it to chosen fields, especially for public states.", Optional: true, Computed: true,
-				Default: stringdefault.StaticString(""), Validators: []validator.String{stringvalidator.LengthAtMost(4096)}},
+				Default: stringdefault.StaticString(""), Validators: []validator.String{stringvalidator.LengthAtMost(stateMaxExprBytes)}},
 			"initial": schema.StringAttribute{MarkdownDescription: "The value reported while the state is cleared or was never set, as a " +
 				"JSON string (use `jsonencode()`), at most 4 KiB. Default `null`. Compared as JSON, so formatting and key order " +
 				"do not matter.", Optional: true, Computed: true, CustomType: jsontypes.NormalizedType{},
@@ -182,13 +185,13 @@ func (r *stateResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 							multipleOf60{}}},
 					"where": schema.StringAttribute{MarkdownDescription: "Boolean expression: only events for which it is true are added. " +
 						"Empty: all matching events.", Optional: true, Computed: true, Default: stringdefault.StaticString(""),
-						Validators: []validator.String{stringvalidator.LengthAtMost(4096)}},
+						Validators: []validator.String{stringvalidator.LengthAtMost(stateMaxExprBytes)}},
 					"value": schema.StringAttribute{MarkdownDescription: "Number expression added to the window's `sum`, `min`, `max` and " +
 						"`avg`. Empty: only `count` is meaningful.", Optional: true, Computed: true,
-						Default: stringdefault.StaticString(""), Validators: []validator.String{stringvalidator.LengthAtMost(4096)}},
+						Default: stringdefault.StaticString(""), Validators: []validator.String{stringvalidator.LengthAtMost(stateMaxExprBytes)}},
 					"key": schema.StringAttribute{MarkdownDescription: "String expression whose distinct values are counted in `distinct`. " +
 						"Empty: no distinct count.", Optional: true, Computed: true, Default: stringdefault.StaticString(""),
-						Validators: []validator.String{stringvalidator.LengthAtMost(4096)}},
+						Validators: []validator.String{stringvalidator.LengthAtMost(stateMaxExprBytes)}},
 				}},
 			},
 		},
@@ -212,10 +215,11 @@ func (r *stateResource) ValidateConfig(ctx context.Context, req resource.Validat
 			"backfill_seconds is the range of a replay backfill; leave it 0 for the other modes.")
 	}
 	if !initial.IsUnknown() && !initial.IsNull() {
-		var c json.RawMessage
-		if err := json.Unmarshal([]byte(initial.ValueString()), &c); err != nil {
+		// The size is measured compacted, so indentation and other whitespace do not count against the limit.
+		var compacted bytes.Buffer
+		if err := json.Compact(&compacted, []byte(initial.ValueString())); err != nil {
 			resp.Diagnostics.AddAttributeError(path.Root("initial"), "initial is not valid JSON", err.Error())
-		} else if len(initial.ValueString()) > 4096 {
+		} else if compacted.Len() > stateMaxInitialBytes {
 			resp.Diagnostics.AddAttributeError(path.Root("initial"), "initial is too large", "At most 4 KiB of JSON.")
 		}
 	}
