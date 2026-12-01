@@ -16,6 +16,7 @@ All notable changes to this provider are documented here. The format follows
 
 ### Changed
 - The module now requires Go 1.27.4 (`go` directive in `go.mod`), which CI and release builds use.
+- `pulse_client` accepts up to 256 grants (from 64), matching go-pulse 0.1.9. HTTP tokens stay at 64 grants.
 
 ## [0.1.1] - 2026-10-26
 

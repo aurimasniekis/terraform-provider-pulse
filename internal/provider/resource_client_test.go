@@ -105,6 +105,40 @@ func TestAccClient(t *testing.T) {
 	})
 }
 
+// manyGrants returns a grants block with n distinct publish grants.
+func manyGrants(n int) string {
+	var b strings.Builder
+	b.WriteString("  grants = [\n")
+	for i := range n {
+		fmt.Fprintf(&b, "    { action = \"publish\", subject = \"evt.bulk.%d.>\" },\n", i)
+	}
+	b.WriteString("  ]\n")
+	return b.String()
+}
+
+func TestAccClientGrantLimit(t *testing.T) {
+	testAccPreCheck(t)
+	name := randName("cg")
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: clientConfig(name, "", manyGrants(65)),
+				Check:  resource.TestCheckResourceAttr("pulse_client.c", "grants.#", "65"),
+			},
+			{
+				Config:      clientConfig(name, "", manyGrants(257)),
+				ExpectError: regexpMust(`at most 256`),
+			},
+			{
+				Config: clientConfig(name, "", manyGrants(1)),
+				Check:  resource.TestCheckResourceAttr("pulse_client.c", "grants.#", "1"),
+			},
+		},
+	})
+}
+
 func clientConfig(name, top, extra string) string {
 	return fmt.Sprintf(`
 resource "pulse_client" "c" {

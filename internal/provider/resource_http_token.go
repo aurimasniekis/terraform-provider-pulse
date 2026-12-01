@@ -74,7 +74,7 @@ func (r *httpTokenResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 	replaceSet := []planmodifier.Set{setplanmodifier.RequiresReplace()}
 	grants := grantsAttribute("What the token may do over the HTTP API: `publish` (and batch publish) and `request` take a "+
 		"`subject`; `subscribe` takes a `subject` and optionally a `stream` (replay and the live tail). Changing it forces a "+
-		"new token.", []string{"publish", "subscribe", "request"})
+		"new token.", []string{"publish", "subscribe", "request"}, maxTokenGrants)
 	grants.PlanModifiers = replaceSet
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A bearer token for the public HTTP API (`Authorization: Bearer pulse_…`), for tools that cannot use " +
