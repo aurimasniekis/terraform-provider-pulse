@@ -12,6 +12,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -27,7 +29,11 @@ import (
 
 func init() { registerResource(NewHTTPTokenResource) }
 
-var _ resource.ResourceWithImportState = (*httpTokenResource)(nil)
+var (
+	_ resource.ResourceWithImportState    = (*httpTokenResource)(nil)
+	_ resource.ResourceWithValidateConfig = (*httpTokenResource)(nil)
+	_ resource.ResourceWithModifyPlan     = (*httpTokenResource)(nil)
+)
 
 type httpTokenResource struct{ baseResource }
 
@@ -40,6 +46,7 @@ type httpTokenModel struct {
 	Description   types.String `tfsdk:"description"`
 	Grants        types.Set    `tfsdk:"grants"`
 	CIDRs         types.Set    `tfsdk:"cidrs"`
+	NeverExpires  types.Bool   `tfsdk:"never_expires"`
 	ExpiresInDays types.Int64  `tfsdk:"expires_in_days"`
 	Secret        types.String `tfsdk:"secret"`
 	Prefix        types.String `tfsdk:"prefix"`
@@ -73,8 +80,9 @@ func (r *httpTokenResource) Metadata(_ context.Context, req resource.MetadataReq
 func (r *httpTokenResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	replaceSet := []planmodifier.Set{setplanmodifier.RequiresReplace()}
 	grants := grantsAttribute("What the token may do over the HTTP API: `publish` (and batch publish) and `request` take a "+
-		"`subject`; `subscribe` takes a `subject` and optionally a `stream` (replay and the live tail). Changing it forces a "+
-		"new token.", []string{"publish", "subscribe", "request"})
+		"`subject`; `subscribe` takes a `subject` and optionally a `stream` (replay and the live tail); `state` takes a `subject` "+
+		"naming one state (`car.driving`) or a pattern (`car.*`, `car.>`) and lets the token read that state's value over HTTP. "+
+		"Changing it forces a new token.", []string{"publish", "subscribe", "request", "state"})
 	grants.PlanModifiers = replaceSet
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A bearer token for the public HTTP API (`Authorization: Bearer pulse_…`), for tools that cannot use " +
@@ -96,14 +104,20 @@ func (r *httpTokenResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				ElementType: types.StringType, Optional: true, Computed: true, Default: setdefault.StaticValue(setOf(nil)),
 				Validators:    []validator.Set{setvalidator.SizeAtMost(32), setvalidator.ValueStringsAre(canonicalCIDR{})},
 				PlanModifiers: replaceSet},
-			"expires_in_days": schema.Int64Attribute{MarkdownDescription: "Lifetime in days (1-3650, default 365). Changing it " +
-				"forces a new token.", Optional: true, Computed: true, Default: int64default.StaticInt64(365),
+			"never_expires": schema.BoolAttribute{MarkdownDescription: "The token has no expiry and stays active until revoked. Only " +
+				"narrow grants qualify: `publish` subjects that start with a literal `evt.<domain>.<entity>` (at least 4 tokens, no " +
+				"`>`, `*` only from the 4th token), and `state` subjects that name one state or a pattern without `>` whose first " +
+				"token is literal and not `pulse`. Excludes `expires_in_days`. Changing it forces a new token.", Optional: true,
+				Computed: true, Default: booldefault.StaticBool(false),
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplace()}},
+			"expires_in_days": schema.Int64Attribute{MarkdownDescription: "Lifetime in days (1-3650, default 365; not set with " +
+				"`never_expires`). Changing it forces a new token.", Optional: true, Computed: true, Default: int64default.StaticInt64(365),
 				Validators:    []validator.Int64{int64validator.Between(1, 3650)},
 				PlanModifiers: []planmodifier.Int64{int64planmodifier.RequiresReplace()}},
 			"secret": schema.StringAttribute{MarkdownDescription: "The token (`pulse_…`). Only known after create; never re-read.",
 				Computed: true, Sensitive: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"prefix":     computedString("First characters of the token, as the dashboard shows them."),
-			"expires_at": computedString("When the token expires (RFC 3339)."),
+			"expires_at": computedString("When the token expires (RFC 3339); null for a `never_expires` token."),
 			"status": schema.StringAttribute{MarkdownDescription: "`active` or `expired`.", Computed: true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 		},
@@ -117,12 +131,20 @@ func (m *httpTokenModel) fill(t *client.HTTPToken) {
 	m.Grants = grantsSet(t.Grants)
 	m.CIDRs = setOf(t.CIDRs)
 	m.Prefix = types.StringValue(t.Prefix)
-	m.ExpiresAt = types.StringValue(t.ExpiresAt.UTC().Format(time.RFC3339))
+	m.NeverExpires = types.BoolValue(t.NeverExpires)
+	// The server omits expires_at for a never-expiring token (the zero time here), so there is no expiry to show.
+	m.ExpiresAt = types.StringNull()
+	if !t.NeverExpires && !t.ExpiresAt.IsZero() {
+		m.ExpiresAt = types.StringValue(t.ExpiresAt.UTC().Format(time.RFC3339))
+	}
 	m.Status = types.StringValue(t.Status)
 	if m.Secret.IsUnknown() {
 		m.Secret = types.StringNull()
 	}
-	if m.ExpiresInDays.IsNull() || m.ExpiresInDays.IsUnknown() {
+	switch {
+	case t.NeverExpires:
+		m.ExpiresInDays = types.Int64Null()
+	case m.ExpiresInDays.IsNull() || m.ExpiresInDays.IsUnknown():
 		m.ExpiresInDays = types.Int64Value(365)
 	}
 }
@@ -135,7 +157,7 @@ func (r *httpTokenResource) Create(ctx context.Context, req resource.CreateReque
 	}
 	in := client.HTTPTokenInput{Name: plan.Name.ValueString(), Description: plan.Description.ValueString(),
 		Grants: grantsFrom(ctx, plan.Grants, &resp.Diagnostics), CIDRs: stringsOf(ctx, plan.CIDRs, &resp.Diagnostics),
-		ExpiresInDays: plan.ExpiresInDays.ValueInt64()}
+		ExpiresInDays: plan.ExpiresInDays.ValueInt64(), NeverExpires: plan.NeverExpires.ValueBool()}
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -170,6 +192,47 @@ func (r *httpTokenResource) findByName(ctx context.Context, name string) *client
 		}
 	}
 	return nil
+}
+
+// ValidateConfig refuses a never-expiring token whose grants do not fit its scope, and expires_in_days set next to it.
+func (r *httpTokenResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var never types.Bool
+	var days types.Int64
+	var grants types.Set
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("never_expires"), &never)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("expires_in_days"), &days)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("grants"), &grants)...)
+	if resp.Diagnostics.HasError() || never.IsNull() || never.IsUnknown() || !never.ValueBool() {
+		return
+	}
+	if !days.IsNull() {
+		resp.Diagnostics.AddAttributeError(path.Root("expires_in_days"), "Conflicting lifetime",
+			"expires_in_days cannot be set for a never_expires token.")
+	}
+	rules, known := grantRulesFromSet(ctx, grants, &resp.Diagnostics)
+	if !known {
+		return
+	}
+	if err := checkNeverExpiresGrants(rules); err != nil {
+		resp.Diagnostics.AddAttributeError(path.Root("grants"), "Invalid grants for a never_expires token", err.Error())
+	}
+}
+
+// ModifyPlan leaves expires_in_days unset for a never-expiring token: its default only applies to expiring tokens.
+func (r *httpTokenResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.Plan.Raw.IsNull() {
+		return // destroy
+	}
+	var never types.Bool
+	var days types.Int64
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("never_expires"), &never)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("expires_in_days"), &days)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if never.ValueBool() && days.IsNull() {
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("expires_in_days"), types.Int64Null())...)
+	}
 }
 
 func (r *httpTokenResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {

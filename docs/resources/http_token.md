@@ -44,12 +44,13 @@ output "ci_token" {
 
 - `cidrs` (Set of String) Source networks allowed to use the token, in canonical CIDR form (`192.0.2.0/24`, `2001:db8::/32`, a single address as `/32` or `/128`). Empty (the default) allows any address. Behind Cloudflare the client's real address is checked. Changing it forces a new token.
 - `description` (String) Description. Changing it forces a new token.
-- `expires_in_days` (Number) Lifetime in days (1-3650, default 365). Changing it forces a new token.
-- `grants` (Attributes Set) What the token may do over the HTTP API: `publish` (and batch publish) and `request` take a `subject`; `subscribe` takes a `subject` and optionally a `stream` (replay and the live tail). Changing it forces a new token. (see [below for nested schema](#nestedatt--grants))
+- `expires_in_days` (Number) Lifetime in days (1-3650, default 365; not set with `never_expires`). Changing it forces a new token.
+- `grants` (Attributes Set) What the token may do over the HTTP API: `publish` (and batch publish) and `request` take a `subject`; `subscribe` takes a `subject` and optionally a `stream` (replay and the live tail); `state` takes a `subject` naming one state (`car.driving`) or a pattern (`car.*`, `car.>`) and lets the token read that state's value over HTTP. Changing it forces a new token. (see [below for nested schema](#nestedatt--grants))
+- `never_expires` (Boolean) The token has no expiry and stays active until revoked. Only narrow grants qualify: `publish` subjects that start with a literal `evt.<domain>.<entity>` (at least 4 tokens, no `>`, `*` only from the 4th token), and `state` subjects that name one state or a pattern without `>` whose first token is literal and not `pulse`. Excludes `expires_in_days`. Changing it forces a new token.
 
 ### Read-Only
 
-- `expires_at` (String) When the token expires (RFC 3339).
+- `expires_at` (String) When the token expires (RFC 3339); null for a `never_expires` token.
 - `id` (String) Token ID.
 - `prefix` (String) First characters of the token, as the dashboard shows them.
 - `secret` (String, Sensitive) The token (`pulse_…`). Only known after create; never re-read.
@@ -60,7 +61,7 @@ output "ci_token" {
 
 Required:
 
-- `action` (String) One of `publish`, `subscribe` or `request`.
+- `action` (String) One of `publish`, `subscribe`, `request` or `state`.
 
 Optional:
 

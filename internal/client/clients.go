@@ -108,8 +108,10 @@ type HTTPToken struct {
 	Grants      []Grant   `json:"grants"`
 	CIDRs       []string  `json:"cidrs"`
 	Prefix      string    `json:"prefix"`
-	Status      string    `json:"status"` // active, revoked, expired
-	ExpiresAt   time.Time `json:"expires_at"`
+	Status      string    `json:"status"`     // active, revoked, expired
+	ExpiresAt   time.Time `json:"expires_at"` // zero when NeverExpires is set
+	// NeverExpires is set for a token without expiry (never_expires); it stays active until revoked.
+	NeverExpires bool `json:"never_expires"`
 }
 
 // HTTPTokenInput creates an HTTP token.
@@ -119,6 +121,7 @@ type HTTPTokenInput struct {
 	Grants        []Grant  `json:"grants"`
 	CIDRs         []string `json:"cidrs"`
 	ExpiresInDays int64    `json:"expires_in_days,omitempty"`
+	NeverExpires  bool     `json:"never_expires,omitempty"`
 }
 
 // ListHTTPTokens returns every HTTP token.

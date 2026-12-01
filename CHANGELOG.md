@@ -5,6 +5,15 @@ All notable changes to this provider are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `pulse_http_token` accepts the `state` grant (a state name or a wildcard pattern, read over the HTTP API) and
+  `never_expires`, a token without expiry that may hold only narrow `publish` and `state` grants. Its `expires_at` is
+  null and it takes no `expires_in_days`. Needs Pulse 0.1.9 and later.
+- Grants on `state` and `_sys` subjects are checked at plan time with Pulse's own rules: `pulse_client` and
+  `pulse_http_token` accept `subscribe` on `_sys.state.>` (state change notifications), and refuse `publish`, `request`
+  and `reply` under `_sys.alert.>`, `_sys.state.>` and `evt.pulse.state.>`. A never-expiring token's `state` grant may not
+  start with `pulse`.
+
 ### Security
 - Go 1.27.4 (from 1.27.3) fixes GO-2026-6859 (CVE-2026-97054) in `net/http`.
 - `golang.org/x/net` v0.62.0 (from v0.52.0) fixes GO-2026-6617 (CVE-2026-97032), GO-2026-6612 (CVE-2026-78663),

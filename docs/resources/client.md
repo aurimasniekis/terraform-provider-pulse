@@ -53,7 +53,7 @@ resource "local_sensitive_file" "door_bot_creds" {
 - `creds_version` (String) Arbitrary value; changing it (including setting it for the first time, e.g. after an import) rotates the credentials and stores the new `.creds`.
 - `description` (String) Description.
 - `expires_in_days` (Number) Lifetime of the credentials in days (1-3650, default 365). Changing it rotates the credentials, which then expire this many days after the rotation.
-- `grants` (Attributes Set) What the client may do. `publish`, `request` and `reply` take a `subject`; `subscribe` takes a `subject` and optionally a `stream`; `durable` takes a `subject`, a `name` and optionally a `stream`; `blobs` takes nothing and allows the shared blob store. (see [below for nested schema](#nestedatt--grants))
+- `grants` (Attributes Set) What the client may do. `publish`, `request` and `reply` take a `subject`; `subscribe` takes a `subject` and optionally a `stream`; `durable` takes a `subject`, a `name` and optionally a `stream`; `blobs` takes nothing and allows the shared blob store. `subscribe` may name `_sys.alert.>` (alerts) or `_sys.state.>` (state change notifications), which are subscribe-only: `publish`, `request` and `reply` under `_sys`, `evt.pulse.state.>` are refused. (see [below for nested schema](#nestedatt--grants))
 - `tags` (Set of String) Free-form tags shown in the dashboard.
 
 ### Read-Only
