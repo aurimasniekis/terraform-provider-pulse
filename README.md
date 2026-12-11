@@ -5,7 +5,7 @@ code: clients and their grants, HTTP tokens, streams, consumers, KV and object b
 firewall allowlist entries and bans, dashboard users, OpenID Connect single sign-on and sign-in settings.
 
 Built with [terraform-plugin-framework](https://github.com/hashicorp/terraform-plugin-framework) (protocol 6). 0.1.0 is
-tested against [Pulse 0.1.0](https://github.com/aurimasniekis/go-pulse/releases/tag/v0.1.0) with Terraform 1.11.
+tested against [Pulse 0.2.0](https://github.com/aurimasniekis/go-pulse/releases/tag/v0.2.0) with Terraform 1.11.
 Releases are published to the [Terraform Registry](https://registry.terraform.io/providers/aurimasniekis/pulse) with
 GPG-signed checksums; see [CHANGELOG.md](CHANGELOG.md).
 
