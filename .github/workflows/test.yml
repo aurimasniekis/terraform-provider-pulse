@@ -11,7 +11,7 @@ permissions:
 env:
   # Pulse revision the acceptance tests run against.
   PULSE_REPOSITORY: aurimasniekis/go-pulse
-  PULSE_COMMIT: a106fcad1add83d69d646129ec71c4e95ff416d8
+  PULSE_COMMIT: d5b0f360e6933bd3e173b8b3f9c915bfe816d4d0
   TERRAFORM_VERSION: 1.11.4
 
 jobs:
