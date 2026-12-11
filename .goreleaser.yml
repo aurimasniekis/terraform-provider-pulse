@@ -50,6 +50,6 @@ release:
     - glob: terraform-registry-manifest.json
       name_template: "{{ .ProjectName }}_{{ .Version }}_manifest.json"
 
-# Release notes come from this version's CHANGELOG.md section (--release-notes in the release workflow).
-changelog:
-  disable: true
+# Release notes come from this version's CHANGELOG.md section (--release-notes in the release workflow). Do not set
+# `changelog.disable: true`: GoReleaser then skips the whole changelog step, including loading the notes file, and the
+# release body is empty. With --release-notes it uses the file as is and generates no git changelog.

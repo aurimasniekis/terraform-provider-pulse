@@ -5,6 +5,10 @@ All notable changes to this provider are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- Release workflow: draft releases had an empty body. `changelog.disable: true` in `.goreleaser.yml` made GoReleaser skip
+  the step that loads `--release-notes`; the setting is gone, and the CHANGELOG section is now the release body.
+
 ## [0.1.2] - 2026-12-01
 
 Needs pulsed 0.1.9 or later for the `pulse_state` resource and data source, the `state` HTTP token grant and
