@@ -3,7 +3,22 @@
 All notable changes to this provider are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.3] - 2026-12-11
+
+Needs pulsed 0.2.0 or later for the new resources and data sources below.
+
+### Added
+- `pulse_state_action` resource: a webhook or alert action of a state, fired when the state is set, cleared or changes, or
+  has held its value for `held_seconds`, with an optional `condition`, `cooldown_seconds` and `include_value`. Import with
+  `<state id>/<action id>`.
+- `pulse_mcp_app_tools` and `pulse_mcp_token_tools` resources: the allowlist of MCP tools of an app that registered over
+  OAuth, or of an HTTP token used as an MCP bearer token. They only set the allowlist of something that exists, and destroying
+  one leaves the allowlist as it is.
+- `pulse_mcp_app` data source (an MCP app by client ID or name) and `pulse_mcp_tools` data source (every MCP tool name).
+- Acceptance tests run against Pulse 0.2.0 with the public listener, MCP and OAuth app registration on.
+
+### Changed
+- The module now requires Go 1.27.5, which Pulse 0.2.0 needs to build for the acceptance tests.
 
 ### Fixed
 - Release workflow: draft releases had an empty body. `changelog.disable: true` in `.goreleaser.yml` made GoReleaser skip
@@ -63,7 +78,8 @@ First release, for [Pulse 0.1.0](https://github.com/aurimasniekis/go-pulse/relea
   state as sensitive values; destroying a client or HTTP token revokes it and removes its record.
 - Authenticates with a Pulse personal access token with the `administrator` role on the loopback admin listener.
 
-[Unreleased]: https://github.com/aurimasniekis/terraform-provider-pulse/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/aurimasniekis/terraform-provider-pulse/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/aurimasniekis/terraform-provider-pulse/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/aurimasniekis/terraform-provider-pulse/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/aurimasniekis/terraform-provider-pulse/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/aurimasniekis/terraform-provider-pulse/releases/tag/v0.1.0

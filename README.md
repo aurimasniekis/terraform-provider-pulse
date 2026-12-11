@@ -4,8 +4,8 @@ Manage a [Pulse](https://aurimasniekis.github.io/go-pulse/) server (a personal d
 code: clients and their grants, HTTP tokens, streams, consumers, KV and object buckets, webhooks in and out, alert rules,
 firewall allowlist entries and bans, dashboard users, OpenID Connect single sign-on and sign-in settings.
 
-Built with [terraform-plugin-framework](https://github.com/hashicorp/terraform-plugin-framework) (protocol 6). 0.1.0 is
-tested against [Pulse 0.1.0](https://github.com/aurimasniekis/go-pulse/releases/tag/v0.1.0) with Terraform 1.11.
+Built with [terraform-plugin-framework](https://github.com/hashicorp/terraform-plugin-framework) (protocol 6). 0.1.3 is
+tested against [Pulse 0.2.0](https://github.com/aurimasniekis/go-pulse/releases/tag/v0.2.0) with Terraform 1.11.
 Releases are published to the [Terraform Registry](https://registry.terraform.io/providers/aurimasniekis/pulse) with
 GPG-signed checksums; see [CHANGELOG.md](CHANGELOG.md).
 
@@ -70,6 +70,10 @@ entry and dashboard access for a household through single sign-on.
 | `pulse_client` | A tool's NATS identity, its grants and `.creds` | `<client id or name>` |
 | `pulse_http_token` | A bearer token for the public HTTP API | `<token id>` |
 | `pulse_consumer` | A durable pull consumer (e.g. a client's `<id>_<name>`) | `<stream>/<name>` |
+| `pulse_state` | A named value kept up to date from events | `<state id or name>` |
+| `pulse_state_action` | A webhook or alert fired when a state changes (Pulse 0.2.0) | `<state id>/<action id>` |
+| `pulse_mcp_app_tools` | The MCP tool allowlist of an app (Pulse 0.2.0) | `<app id>` |
+| `pulse_mcp_token_tools` | The MCP tool allowlist of an HTTP token (Pulse 0.2.0) | `<token id>` |
 | `pulse_stream` | A user stream next to `EVENTS` | `<name>` |
 | `pulse_kv_bucket` | A key-value bucket | `<name>` |
 | `pulse_kv_entry` | One key in a KV bucket | `<bucket>/<key>` |
@@ -87,7 +91,8 @@ entry and dashboard access for a household through single sign-on.
 | `pulse_auth_settings` | Sign-in settings (SSO-only) | any |
 
 Data sources: `pulse_system_info` (version, NATS URL, public URL, internal CA), `pulse_stream` (any stream, including
-`EVENTS`), `pulse_client` (by ID or name), `pulse_user` (by ID or email).
+`EVENTS`), `pulse_client` (by ID or name), `pulse_user` (by ID or email), `pulse_state`, `pulse_mcp_app` (by ID or name) and
+`pulse_mcp_tools` (every MCP tool name).
 
 Full documentation is generated into [`docs/`](docs).
 

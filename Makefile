@@ -8,7 +8,7 @@ GOLANGCI_LINT ?= golangci-lint
 
 # Pulse source the acceptance tests run against (exported read-only from a local checkout).
 PULSE_REPO    ?= ../pulse
-PULSE_COMMIT  ?= 7aef4d4
+PULSE_COMMIT  ?= d5b0f360e6933bd3e173b8b3f9c915bfe816d4d0
 
 .DEFAULT_GOAL := help
 .PHONY: help build install test testacc lint fmt vet docs docs-check pulse-src pulse-bin homelab clean
