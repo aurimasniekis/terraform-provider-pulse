@@ -5,6 +5,18 @@ All notable changes to this provider are documented here. The format follows
 
 ## [Unreleased]
 
+Needs pulsed 0.2.0 or later for the new resources and data sources below.
+
+### Added
+- `pulse_state_action` resource: a webhook or alert action of a state, fired when the state is set, cleared or changes, or
+  has held its value for `held_seconds`, with an optional `condition`, `cooldown_seconds` and `include_value`. Import with
+  `<state id>/<action id>`.
+- `pulse_mcp_app_tools` and `pulse_mcp_token_tools` resources: the allowlist of MCP tools of an app that registered over
+  OAuth, or of an HTTP token used as an MCP bearer token. They only set the allowlist of something that exists, and destroying
+  one leaves the allowlist as it is.
+- `pulse_mcp_app` data source (an MCP app by client ID or name) and `pulse_mcp_tools` data source (every MCP tool name).
+- Acceptance tests run against Pulse 0.2.0 with the public listener, MCP and OAuth app registration on.
+
 ## [0.1.2] - 2026-12-01
 
 Needs pulsed 0.1.9 or later for the `pulse_state` resource and data source, the `state` HTTP token grant and

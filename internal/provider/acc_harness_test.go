@@ -30,6 +30,7 @@ import (
 // accEnv describes the Pulse server the acceptance tests run against.
 type accEnv struct {
 	AdminURL    string // loopback admin listener (http://127.0.0.1:PORT)
+	PublicURL   string // public listener (http://localhost:PORT), with MCP and OAuth app registration on
 	AdminToken  string // administrator personal access token
 	ViewerToken string // viewer personal access token (read-only)
 	work        string
@@ -188,7 +189,11 @@ func startPulse() (*accEnv, func(), error) {
 		fmt.Sprintf("PULSE_ADMIN_ADDR=127.0.0.1:%d", adminPort),
 		fmt.Sprintf("PULSE_ADMIN_URL=http://127.0.0.1:%d", adminPort),
 		fmt.Sprintf("PULSE_METRICS_ADDR=127.0.0.1:%d", metricsPort),
-		"PULSE_PUBLIC_ADDR=off",
+		// The public listener serves MCP with OAuth app registration (plain http is allowed for localhost in the dev profile).
+		fmt.Sprintf("PULSE_PUBLIC_ADDR=127.0.0.1:%d", ports[5]),
+		fmt.Sprintf("PULSE_PUBLIC_URL=http://localhost:%d", ports[5]),
+		"PULSE_MCP=true",
+		"PULSE_MCP_OAUTH=true",
 		"PULSE_EVENTS_MAX_BYTES=256MiB",
 		// Outbound webhook tests deliver to httptest servers on loopback.
 		"PULSE_OUTBOUND_ALLOW=127.0.0.0/8",
@@ -229,7 +234,7 @@ func startPulse() (*accEnv, func(), error) {
 		dumpLog(filepath.Join(work, "pulsed.log"))
 		return nil, stop, err
 	}
-	env := &accEnv{AdminURL: fmt.Sprintf("http://127.0.0.1:%d", adminPort), work: work, childEnv: childEnv, pulsedBin: pulsedBin}
+	env := &accEnv{AdminURL: fmt.Sprintf("http://127.0.0.1:%d", adminPort), PublicURL: fmt.Sprintf("http://localhost:%d", ports[5]), work: work, childEnv: childEnv, pulsedBin: pulsedBin}
 	if env.AdminToken, err = mintToken(run, "tf-admin@example.com", "administrator"); err != nil {
 		return nil, stop, err
 	}

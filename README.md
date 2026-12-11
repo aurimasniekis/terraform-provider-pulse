@@ -70,6 +70,10 @@ entry and dashboard access for a household through single sign-on.
 | `pulse_client` | A tool's NATS identity, its grants and `.creds` | `<client id or name>` |
 | `pulse_http_token` | A bearer token for the public HTTP API | `<token id>` |
 | `pulse_consumer` | A durable pull consumer (e.g. a client's `<id>_<name>`) | `<stream>/<name>` |
+| `pulse_state` | A named value kept up to date from events | `<state id or name>` |
+| `pulse_state_action` | A webhook or alert fired when a state changes (Pulse 0.2.0) | `<state id>/<action id>` |
+| `pulse_mcp_app_tools` | The MCP tool allowlist of an app (Pulse 0.2.0) | `<app id>` |
+| `pulse_mcp_token_tools` | The MCP tool allowlist of an HTTP token (Pulse 0.2.0) | `<token id>` |
 | `pulse_stream` | A user stream next to `EVENTS` | `<name>` |
 | `pulse_kv_bucket` | A key-value bucket | `<name>` |
 | `pulse_kv_entry` | One key in a KV bucket | `<bucket>/<key>` |
@@ -87,7 +91,8 @@ entry and dashboard access for a household through single sign-on.
 | `pulse_auth_settings` | Sign-in settings (SSO-only) | any |
 
 Data sources: `pulse_system_info` (version, NATS URL, public URL, internal CA), `pulse_stream` (any stream, including
-`EVENTS`), `pulse_client` (by ID or name), `pulse_user` (by ID or email).
+`EVENTS`), `pulse_client` (by ID or name), `pulse_user` (by ID or email), `pulse_state`, `pulse_mcp_app` (by ID or name) and
+`pulse_mcp_tools` (every MCP tool name).
 
 Full documentation is generated into [`docs/`](docs).
 
