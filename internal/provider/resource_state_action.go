@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"regexp"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -22,7 +23,7 @@ import (
 
 func init() { registerResource(NewStateActionResource) }
 
-var stateActionNameRE = regexp.MustCompile(`^[a-z0-9_-]{1,48}$`)
+var stateActionNameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,47}$`)
 
 var (
 	_ resource.ResourceWithImportState    = (*stateActionResource)(nil)
@@ -70,8 +71,8 @@ func (r *stateActionResource) Schema(_ context.Context, _ resource.SchemaRequest
 			"state_id": schema.StringAttribute{MarkdownDescription: "ID of the state (`pulse_state.x.id`). Changing it forces a new action.",
 				Required: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
 			"action_id": computedString("The action's ID."),
-			"name": schema.StringAttribute{MarkdownDescription: "1-48 characters of `a-z0-9_-`, unique within the state.", Required: true,
-				Validators: []validator.String{stringvalidator.RegexMatches(stateActionNameRE, "must be 1-48 characters of a-z, 0-9, '_' or '-'")}},
+			"name": schema.StringAttribute{MarkdownDescription: "1-48 characters of `a-z0-9_-` that start with a letter or digit, unique within the state.", Required: true,
+				Validators: []validator.String{stringvalidator.RegexMatches(stateActionNameRE, "must be 1-48 characters of a-z, 0-9, '_' or '-', starting with a letter or digit")}},
 			"enabled": schema.BoolAttribute{MarkdownDescription: "Fire the action (default true). Enabling a disabled action re-arms it: " +
 				"it fires only for changes from then on.", Optional: true, Computed: true, Default: booldefault.StaticBool(true)},
 			"trigger": schema.StringAttribute{MarkdownDescription: "`set` (cleared to set), `clear` (set to cleared), `change` (every " +
@@ -131,14 +132,17 @@ func (r *stateActionResource) ValidateConfig(ctx context.Context, req resource.V
 	}
 }
 
-// ModifyPlan settles severity, which Pulse empties for a webhook action and defaults to warning for an alert.
+// ModifyPlan settles severity, which Pulse empties for a webhook action and defaults to warning for an alert. It reads
+// the configuration: a severity that is not configured follows the target (also when removed from the configuration),
+// an unknown one stays unknown and a configured one is left alone.
 func (r *stateActionResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
-	if req.Plan.Raw.IsNull() {
+	if req.Plan.Raw.IsNull() || req.Config.Raw.IsNull() {
 		return
 	}
-	var m stateActionModel
+	var cfg, m stateActionModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &cfg)...)
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &m)...)
-	if resp.Diagnostics.HasError() || m.Target.IsUnknown() || !m.Severity.IsUnknown() {
+	if resp.Diagnostics.HasError() || !cfg.Severity.IsNull() || m.Target.IsUnknown() {
 		return
 	}
 	sev := "warning"
@@ -155,7 +159,9 @@ func (m *stateActionModel) input() client.StateActionInput {
 		CooldownSeconds: m.CooldownSeconds.ValueInt64()}
 }
 
-func (m *stateActionModel) fill(stateID string, a *client.StateAction) {
+// fill copies the server's action. Pulse trims the condition, so a configured value that only differs by surrounding
+// whitespace (a heredoc ends with a newline) is kept as the user wrote it.
+func (m *stateActionModel) fill(stateID string, a *client.StateAction, prior types.String) {
 	m.ID = types.StringValue(stateID + "/" + a.ID)
 	m.StateID = types.StringValue(stateID)
 	m.ActionID = types.StringValue(a.ID)
@@ -168,6 +174,9 @@ func (m *stateActionModel) fill(stateID string, a *client.StateAction) {
 		m.HeldSeconds = types.Int64Null()
 	}
 	m.Condition = types.StringValue(a.Condition)
+	if !prior.IsNull() && !prior.IsUnknown() && strings.TrimSpace(prior.ValueString()) == a.Condition {
+		m.Condition = prior
+	}
 	m.Target = types.StringValue(a.Target)
 	m.HookID = optString(a.HookID)
 	m.Severity = types.StringValue(a.Severity)
@@ -187,7 +196,7 @@ func (r *stateActionResource) Create(ctx context.Context, req resource.CreateReq
 		apiError(&resp.Diagnostics, "Cannot create state action", err)
 		return
 	}
-	plan.fill(plan.StateID.ValueString(), a)
+	plan.fill(plan.StateID.ValueString(), a, plan.Condition)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -206,7 +215,7 @@ func (r *stateActionResource) Read(ctx context.Context, req resource.ReadRequest
 		apiError(&resp.Diagnostics, "Cannot read state action", err)
 		return
 	}
-	state.fill(state.StateID.ValueString(), a)
+	state.fill(state.StateID.ValueString(), a, state.Condition)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -222,7 +231,7 @@ func (r *stateActionResource) Update(ctx context.Context, req resource.UpdateReq
 		apiError(&resp.Diagnostics, "Cannot update state action", err)
 		return
 	}
-	plan.fill(state.StateID.ValueString(), a)
+	plan.fill(state.StateID.ValueString(), a, plan.Condition)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 

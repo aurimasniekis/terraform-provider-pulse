@@ -15,8 +15,10 @@ Needs pulsed 0.2.0 or later for the new resources and data sources below.
   OAuth, or of an HTTP token used as an MCP bearer token. They only set the allowlist of something that exists, and destroying
   one leaves the allowlist as it is.
 - `pulse_mcp_app` data source (an MCP app by client ID or name) and `pulse_mcp_tools` data source (every MCP tool name).
-- The module now requires Go 1.27.5, which Pulse 0.2.0 needs to build for the acceptance tests.
 - Acceptance tests run against Pulse 0.2.0 with the public listener, MCP and OAuth app registration on.
+
+### Changed
+- The module now requires Go 1.27.5, which Pulse 0.2.0 needs to build for the acceptance tests.
 
 ## [0.1.2] - 2026-12-01
 

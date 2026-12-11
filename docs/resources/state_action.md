@@ -56,7 +56,7 @@ resource "pulse_state_action" "driving_long" {
 
 ### Required
 
-- `name` (String) 1-48 characters of `a-z0-9_-`, unique within the state.
+- `name` (String) 1-48 characters of `a-z0-9_-` that start with a letter or digit, unique within the state.
 - `state_id` (String) ID of the state (`pulse_state.x.id`). Changing it forces a new action.
 - `target` (String) `webhook` (deliver to an outbound webhook) or `alert` (notify through the alert notifiers and history).
 - `trigger` (String) `set` (cleared to set), `clear` (set to cleared), `change` (every change of active or value) or `held` (set with the same value for `held_seconds`).

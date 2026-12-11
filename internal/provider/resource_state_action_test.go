@@ -35,6 +35,8 @@ resource "pulse_state_action" "a" {
 
 var testHookURL string
 
+const sevData = "\nresource \"terraform_data\" \"sev\" {\n  input = \"info\"\n}\n"
+
 func TestAccStateAction(t *testing.T) {
 	testAccPreCheck(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
@@ -109,7 +111,33 @@ func TestAccStateAction(t *testing.T) {
 					resource.TestCheckNoResourceAttr(res, "held_seconds"),
 				),
 			},
-			{ResourceName: res, ImportState: true, ImportStateVerify: true, ImportStateIdFunc: importID(res, "state_id", "action_id"),
+			// A severity from a value only known after apply is unknown at plan time and must not fail.
+			{
+				Config: stateActionConfig(name, `
+  name     = "stuck"
+  trigger  = "change"
+  target   = "alert"
+  severity = terraform_data.sev.output
+`) + sevData,
+				Check: resource.TestCheckResourceAttr(res, "severity", "info"),
+			},
+			// Removing the severity falls back to the default; a heredoc condition (trailing newline) is stable.
+			{
+				Config: stateActionConfig(name, `
+  name      = "stuck"
+  trigger   = "change"
+  target    = "alert"
+  condition = <<-EOT
+    trigger == 'change'
+  EOT
+`) + sevData,
+				ConfigPlanChecks: expectUpdate(res),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(res, "severity", "warning"),
+					resource.TestCheckResourceAttr(res, "condition", "trigger == 'change'\n"),
+				),
+			},
+			{ResourceName: res, ImportState: true, ImportStateVerifyIgnore: []string{"condition"}, ImportStateVerify: true, ImportStateIdFunc: importID(res, "state_id", "action_id"),
 				ImportStateVerifyIdentifierAttribute: "id"},
 			// Deleted outside Terraform: the next plan creates it again.
 			{
@@ -135,6 +163,7 @@ func TestAccStateActionValidation(t *testing.T) {
 		"webhookNeedsHook": {"name = \"a\"\ntrigger = \"set\"\ntarget = \"webhook\"", "needs hook_id"},
 		"webhookSeverity":  {"name = \"a\"\ntrigger = \"set\"\ntarget = \"webhook\"\nhook_id = \"abc123\"\nseverity = \"info\"", "only for an alert"},
 		"alertHook":        {"name = \"a\"\ntrigger = \"set\"\ntarget = \"alert\"\nhook_id = \"abc123\"", "only for a webhook"},
+		"leadingDash":      {"name = \"-a\"\ntrigger = \"set\"\ntarget = \"alert\"", "must be 1-48"},
 		"badName":          {"name = \"A B\"\ntrigger = \"set\"\ntarget = \"alert\"", "must be 1-48"},
 		"badTrigger":       {"name = \"a\"\ntrigger = \"sometimes\"\ntarget = \"alert\"", "trigger"},
 		"cooldown":         {"name = \"a\"\ntrigger = \"set\"\ntarget = \"alert\"\ncooldown_seconds = 90000", "cooldown_seconds"},
