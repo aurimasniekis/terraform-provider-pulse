@@ -3,6 +3,11 @@
 All notable changes to this provider are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.4] - 2026-12-20
+
+Republishes 0.1.3 with no code changes. Version 0.1.3 did not reach the Terraform Registry, so its changes, listed under
+[0.1.3] below, are published again as 0.1.4.
+
 ## [0.1.3] - 2026-12-11
 
 Needs pulsed 0.2.0 or later for the new resources and data sources below.
@@ -78,7 +83,8 @@ First release, for [Pulse 0.1.0](https://github.com/aurimasniekis/go-pulse/relea
   state as sensitive values; destroying a client or HTTP token revokes it and removes its record.
 - Authenticates with a Pulse personal access token with the `administrator` role on the loopback admin listener.
 
-[Unreleased]: https://github.com/aurimasniekis/terraform-provider-pulse/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/aurimasniekis/terraform-provider-pulse/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/aurimasniekis/terraform-provider-pulse/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/aurimasniekis/terraform-provider-pulse/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/aurimasniekis/terraform-provider-pulse/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/aurimasniekis/terraform-provider-pulse/compare/v0.1.0...v0.1.1
